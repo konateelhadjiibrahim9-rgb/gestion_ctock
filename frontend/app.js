@@ -1,5 +1,5 @@
 // Configuration de l'API
-const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:3000/api' : '/api';
+const API_BASE_URL = '/api';
 
 // État global de l'application
 let exemplairesData = [];
