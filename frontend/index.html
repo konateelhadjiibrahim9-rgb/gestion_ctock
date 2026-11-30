@@ -6,6 +6,8 @@
     <title>Gestion de Stock - Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app-enhanced.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
         
@@ -266,23 +268,36 @@
                 <p class="text-gray-600">Ajoutez, modifiez ou supprimez des produits</p>
             </div>
 
-            <!-- Add Product Button -->
-            <div class="flex flex-col md:flex-row gap-4 mb-6">
-                <button onclick="openAddProductModal()" class="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-medium hover:from-purple-700 hover:to-indigo-700 transition-all">
+            <!-- Add Product Button & Filters -->
+            <div class="flex flex-col lg:flex-row gap-4 mb-6">
+                <button onclick="openAddProductModal()" class="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-medium hover:from-purple-700 hover:to-indigo-700 transition-all btn-hover">
                     <i class="fas fa-plus mr-2"></i>Ajouter un Produit
                 </button>
                 <div class="relative flex-1">
                     <input type="search" id="productSearchInput" placeholder="Rechercher par nom, code ou caractéristique..."
-                           oninput="filterProduits()"
+                           oninput="handleSearch(this.value)"
                            class="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
                     <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
                 </div>
-                <select id="productTypeFilter" onchange="filterProduits()"
+                <select id="stockFilter" onchange="handleFilter('statut', this.value)"
                         class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                    <option value="">Tous les appareils</option>
-                    <option value="Portable">Portables</option>
-                    <option value="Bureau">Bureaux</option>
+                    <option value="all">Tous les stocks</option>
+                    <option value="in_stock">En stock</option>
+                    <option value="out_of_stock">Rupture de stock</option>
                 </select>
+                <select id="priceFilter" onchange="handleFilter('priceRange', this.value)"
+                        class="px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent">
+                    <option value="all">Tous les prix</option>
+                    <option value="low">Moins de 50 000 F</option>
+                    <option value="medium">50 000 - 100 000 F</option>
+                    <option value="high">Plus de 100 000 F</option>
+                </select>
+                <button onclick="exportProduitsToCSV()" class="px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors btn-hover" title="Exporter en CSV">
+                    <i class="fas fa-download"></i>
+                </button>
+                <button onclick="printTable('produitsTable', 'Liste des Produits')" class="px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors btn-hover" title="Imprimer">
+                    <i class="fas fa-print"></i>
+                </button>
             </div>
 
             <!-- Products Table -->
@@ -292,13 +307,13 @@
                         <thead class="bg-gray-50">
                             <tr>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Image</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nom</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-purple-600" onclick="handleSort('code_produit')">Code <i class="fas fa-sort ml-1"></i></th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-purple-600" onclick="handleSort('nom')">Nom <i class="fas fa-sort ml-1"></i></th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prix Achat</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Prix Vente</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">En Stock</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-purple-600" onclick="handleSort('prix_achat')">Prix Achat <i class="fas fa-sort ml-1"></i></th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-purple-600" onclick="handleSort('prix_vente')">Prix Vente <i class="fas fa-sort ml-1"></i></th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-purple-600" onclick="handleSort('stock_disponible')">En Stock <i class="fas fa-sort ml-1"></i></th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                             </tr>
                         </thead>
@@ -708,5 +723,56 @@
     </div>
 
     <script src="app.js"></script>
+    <script>
+        // Initialisation des fonctionnalités avancées
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialiser le gestionnaire de raccourcis clavier
+            const keyboardManager = new window.appUtils.KeyboardManager();
+            
+            keyboardManager.register('p', () => {
+                showTab('produits');
+            }, 'Aller aux produits');
+            
+            keyboardManager.register('s', () => {
+                showTab('stock');
+            }, 'Aller au stock');
+            
+            keyboardManager.register('v', () => {
+                showTab('vente');
+            }, 'Aller aux ventes');
+            
+            keyboardManager.register('d', () => {
+                showTab('dashboard');
+            }, 'Aller au dashboard');
+            
+            keyboardManager.register('h', () => {
+                showTab('historique');
+            }, 'Aller à l\'historique');
+            
+            keyboardManager.register('Escape', () => {
+                // Fermer toutes les modales
+                document.querySelectorAll('.fixed.inset-0').forEach(modal => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                });
+            }, 'Fermer les modales');
+            
+            // Activer le rafraîchissement automatique
+            if (window.appUtils.CONFIG.AUTO_REFRESH) {
+                setInterval(() => {
+                    const activeTab = document.querySelector('.tab-active').id.replace('tab-', '');
+                    if (activeTab === 'dashboard') {
+                        loadDashboardStats();
+                    } else if (activeTab === 'stock') {
+                        loadExemplaires();
+                    } else if (activeTab === 'produits') {
+                        loadProduits();
+                    }
+                }, window.appUtils.CONFIG.REFRESH_INTERVAL);
+            }
+            
+            console.log('🚀 Fonctionnalités avancées initialisées');
+        });
+    </script>
 </body>
 </html>

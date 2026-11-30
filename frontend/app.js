@@ -1,11 +1,22 @@
 // Configuration de l'API
-const API_BASE_URL = 'http://localhost:3000/api';
+const API_BASE_URL = window.location.hostname === 'localhost' ? 'http://localhost:3000/api' : '/api';
 
 // État global de l'application
 let exemplairesData = [];
 let produitsData = [];
 let currentExemplaire = null;
 let deleteCallback = null;
+
+// État des filtres et recherche
+let searchQuery = '';
+let activeFilters = {
+    statut: 'all',
+    categorie: 'all',
+    priceRange: 'all'
+};
+let currentSort = { key: 'nom', direction: 'asc' };
+let currentPage = 1;
+const itemsPerPage = 10;
 
 // ============================================
 // FONCTIONS UTILITAIRES
@@ -43,6 +54,261 @@ function formatDate(dateString) {
         minute: '2-digit'
     }).format(date);
 }
+
+function getStatusBadge(statut) {
+    const statusClasses = {
+        'En stock': 'status-en-stock',
+        'Vendu': 'status-vendu',
+        'En réparation': 'status-en-reparation',
+        'Hors service': 'status-hors-service'
+    };
+    return `<span class="status-badge ${statusClasses[statut] || 'bg-gray-500'}">${statut}</span>`;
+}
+
+// ============================================
+// FONCTIONS DE RECHERCHE ET FILTRAGE
+// ============================================
+
+function filterProduits(produits) {
+    let filtered = [...produits];
+
+    // Recherche par texte
+    if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        filtered = filtered.filter(p =>
+            p.nom.toLowerCase().includes(query) ||
+            p.code_produit.toLowerCase().includes(query) ||
+            (p.description && p.description.toLowerCase().includes(query))
+        );
+    }
+
+    // Filtrage par statut
+    if (activeFilters.statut !== 'all') {
+        filtered = filtered.filter(p => {
+            const stock = p.stock_disponible || 0;
+            if (activeFilters.statut === 'in_stock') return stock > 0;
+            if (activeFilters.statut === 'out_of_stock') return stock === 0;
+            return true;
+        });
+    }
+
+    // Filtrage par prix
+    if (activeFilters.priceRange !== 'all') {
+        filtered = filtered.filter(p => {
+            const price = p.prix_vente || 0;
+            if (activeFilters.priceRange === 'low') return price < 50000;
+            if (activeFilters.priceRange === 'medium') return price >= 50000 && price < 100000;
+            if (activeFilters.priceRange === 'high') return price >= 100000;
+            return true;
+        });
+    }
+
+    return filtered;
+}
+
+function sortProduits(produits) {
+    return [...produits].sort((a, b) => {
+        let comparison = 0;
+        const aVal = a[currentSort.key];
+        const bVal = b[currentSort.key];
+
+        if (typeof aVal === 'string' && typeof bVal === 'string') {
+            comparison = aVal.localeCompare(bVal);
+        } else if (typeof aVal === 'number' && typeof bVal === 'number') {
+            comparison = aVal - bVal;
+        } else {
+            comparison = String(aVal).localeCompare(String(bVal));
+        }
+
+        return currentSort.direction === 'asc' ? comparison : -comparison;
+    });
+}
+
+function paginateProduits(produits) {
+    const start = (currentPage - 1) * itemsPerPage;
+    const end = start + itemsPerPage;
+    return {
+        data: produits.slice(start, end),
+        totalPages: Math.ceil(produits.length / itemsPerPage),
+        currentPage: currentPage,
+        totalItems: produits.length
+    };
+}
+
+function handleSearch(query) {
+    searchQuery = query;
+    currentPage = 1;
+    renderProduitsTable();
+}
+
+function handleFilter(filterType, value) {
+    activeFilters[filterType] = value;
+    currentPage = 1;
+    renderProduitsTable();
+}
+
+function handleSort(key) {
+    if (currentSort.key === key) {
+        currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+    } else {
+        currentSort.key = key;
+        currentSort.direction = 'asc';
+    }
+    renderProduitsTable();
+}
+
+function handlePageChange(page) {
+    currentPage = page;
+    renderProduitsTable();
+}
+
+// ============================================
+// FONCTIONS DE GESTION D'ÉTAT LOCAL
+// ============================================
+
+function saveStateToLocalStorage() {
+    const state = {
+        searchQuery,
+        activeFilters,
+        currentSort,
+        currentPage
+    };
+    localStorage.setItem('gestion_stock_ui_state', JSON.stringify(state));
+}
+
+function loadStateFromLocalStorage() {
+    try {
+        const saved = localStorage.getItem('gestion_stock_ui_state');
+        if (saved) {
+            const state = JSON.parse(saved);
+            searchQuery = state.searchQuery || '';
+            activeFilters = state.activeFilters || { statut: 'all', categorie: 'all', priceRange: 'all' };
+            currentSort = state.currentSort || { key: 'nom', direction: 'asc' };
+            currentPage = state.currentPage || 1;
+        }
+    } catch (e) {
+        console.error('Erreur chargement état:', e);
+    }
+}
+
+// ============================================
+// FONCTIONS D'EXPORT ET IMPRESSION
+// ============================================
+
+function exportProduitsToCSV() {
+    if (!produitsData || produitsData.length === 0) {
+        showToast('Aucune donnée à exporter', 'error');
+        return;
+    }
+
+    const headers = ['ID', 'Code', 'Nom', 'Prix Achat', 'Prix Vente', 'Stock', 'Description'];
+    const csvContent = [
+        headers.join(','),
+        ...produitsData.map(p => [
+            p.id_produit,
+            p.code_produit,
+            `"${p.nom.replace(/"/g, '""')}"`,
+            p.prix_achat || 0,
+            p.prix_vente || 0,
+            p.stock_disponible || 0,
+            `"${(p.description || '').replace(/"/g, '""')}"`
+        ].join(','))
+    ].join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `produits_${new Date().toISOString().split('T')[0]}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+
+    showToast('Export CSV réussi', 'success');
+}
+
+function printTable(tableId, title) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+
+    const printWindow = window.open('', '_blank');
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>${title}</title>
+            <link rel="stylesheet" href="https://cdn.tailwindcss.com">
+            <style>
+                body { font-family: Arial, sans-serif; padding: 20px; }
+                table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+                th { background-color: #f5f5f5; font-weight: bold; }
+                @media print {
+                    body { -webkit-print-color-adjust: exact; }
+                }
+            </style>
+        </head>
+        <body>
+            <h1>${title}</h1>
+            <p>Imprimé le ${new Date().toLocaleDateString('fr-FR')}</p>
+            ${table.outerHTML}
+            <script>
+                window.onload = function() {
+                    window.print();
+                    window.close();
+                }
+            </script>
+        </body>
+        </html>
+    `);
+}
+
+// ============================================
+// FONCTIONS DE RACCOURCIS CLAVIER
+// ============================================
+
+document.addEventListener('keydown', (e) => {
+    // Fermer les modales avec Escape
+    if (e.key === 'Escape') {
+        document.querySelectorAll('.fixed.inset-0').forEach(modal => {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+    }
+
+    // Raccourcis pour la navigation
+    if (!e.ctrlKey && !e.altKey && !e.metaKey) {
+        switch(e.key) {
+            case 'p':
+                if (document.activeElement.tagName !== 'INPUT') {
+                    showTab('produits');
+                }
+                break;
+            case 's':
+                if (document.activeElement.tagName !== 'INPUT') {
+                    showTab('stock');
+                }
+                break;
+            case 'v':
+                if (document.activeElement.tagName !== 'INPUT') {
+                    showTab('vente');
+                }
+                break;
+            case 'd':
+                if (document.activeElement.tagName !== 'INPUT') {
+                    showTab('dashboard');
+                }
+                break;
+            case 'h':
+                if (document.activeElement.tagName !== 'INPUT') {
+                    showTab('historique');
+                }
+                break;
+        }
+    }
+});
+
+// ============================================
+// FONCTIONS DE RECHERCHE EXISTANTES
+// ============================================
 
 function getStatusBadge(statut) {
     const statusClasses = {
@@ -500,7 +766,8 @@ async function cancelSale(numSerie) {
 async function loadProduits() {
     try {
         produitsData = await apiCall('/produits');
-        renderProduitsTable(produitsData);
+        loadStateFromLocalStorage();
+        renderProduitsTable();
     } catch (error) {
         console.error('Erreur lors du chargement des produits:', error);
         document.getElementById('produitsTableBody').innerHTML = `
@@ -618,26 +885,32 @@ function quickSale(numSerie) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-function renderProduitsTable(produits) {
+function renderProduitsTable() {
     const tbody = document.getElementById('produitsTableBody');
 
-    if (produits.length === 0) {
+    // Appliquer filtres, tri et pagination
+    let filtered = filterProduits(produitsData);
+    filtered = sortProduits(filtered);
+    const paginated = paginateProduits(filtered);
+
+    if (paginated.data.length === 0) {
         tbody.innerHTML = `
             <tr>
                 <td colspan="9" class="px-6 py-8 text-center text-gray-500">
                     <i class="fas fa-box-open text-4xl mb-2"></i>
                     <p>Aucun produit trouvé</p>
+                    ${searchQuery ? `<button onclick="handleSearch('')" class="mt-2 text-purple-600 hover:text-purple-900">Effacer la recherche</button>` : ''}
                 </td>
             </tr>
         `;
         return;
     }
 
-    tbody.innerHTML = produits.map(produit => `
-        <tr class="hover:bg-gray-50 transition-colors">
+    tbody.innerHTML = paginated.data.map(produit => `
+        <tr class="hover:bg-gray-50 transition-colors table-row-hover">
             <td class="px-6 py-4 whitespace-nowrap">
                 ${produit.image_url ?
-                    `<img src="http://localhost:3000${produit.image_url}" alt="${produit.nom}" class="w-12 h-12 object-cover rounded-lg border border-gray-200">` :
+                    `<img src="${API_BASE_URL.replace('/api', '')}${produit.image_url}" alt="${produit.nom}" class="w-12 h-12 object-cover rounded-lg border border-gray-200">` :
                     `<div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center">
                         <i class="fas fa-image text-gray-400"></i>
                     </div>`
