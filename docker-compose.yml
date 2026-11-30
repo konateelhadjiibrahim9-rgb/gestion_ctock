@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # Base de données MySQL
+  mysql:
+    image: mysql:8.0
+    container_name: gestion_stock_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: gestion_stock
+      MYSQL_USER: gestion_user
+      MYSQL_PASSWORD: gestion_pass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./reset_db.sql:/docker-entrypoint-initdb.d/01-reset.sql
+    networks:
+      - gestion_stock_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Backend Node.js
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gestion_stock_backend
+    ports:
+      - "3000:3000"
+    environment:
+      DB_HOST: mysql
+      DB_USER: gestion_user
+      DB_PASSWORD: gestion_pass
+      DB_NAME: gestion_stock
+      PORT: 3000
+      NODE_ENV: production
+    volumes:
+      - ./backend/uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - gestion_stock_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/api"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Frontend (servir avec nginx)
+  frontend:
+    image: nginx:alpine
+    container_name: gestion_stock_frontend
+    ports:
+      - "80:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html
+      - ./nginx.conf:/etc/nginx/nginx.conf
+    depends_on:
+      - backend:
+        condition: service_healthy
+    networks:
+      - gestion_stock_network
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+
+networks:
+  gestion_stock_network:
+    driver: bridge
