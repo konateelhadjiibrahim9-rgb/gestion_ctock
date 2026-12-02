@@ -477,7 +477,7 @@ function renderExemplairesTable(exemplaires) {
             <td class="px-6 py-4 whitespace-nowrap align-top">
                 <div class="flex items-center space-x-3">
                     ${exemplaire.image_url ?
-                        `<img src="http://localhost:3000${exemplaire.image_url}" alt="${exemplaire.nom_produit}" class="w-10 h-10 object-cover rounded-lg border border-gray-200">` :
+                        `<img src="${exemplaire.image_url}" alt="${exemplaire.nom_produit}" class="w-10 h-10 object-cover rounded-lg border border-gray-200">` :
                         `<div class="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
                             <i class="fas fa-image text-gray-400 text-sm"></i>
                         </div>`
@@ -564,7 +564,7 @@ document.getElementById('venteNumSerie').addEventListener('input', async functio
                 <div class="flex items-center justify-between">
                     <div class="flex items-center space-x-3">
                         ${exemplaire.image_url ?
-                            `<img src="http://localhost:3000${exemplaire.image_url}" alt="${exemplaire.nom_produit}" class="w-16 h-16 object-cover rounded-lg border border-gray-200">` :
+                            `<img src="${exemplaire.image_url}" alt="${exemplaire.nom_produit}" class="w-16 h-16 object-cover rounded-lg border border-gray-200">` :
                             `<div class="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center">
                                 <i class="fas fa-image text-gray-400"></i>
                             </div>`
@@ -680,7 +680,7 @@ async function searchHistorique() {
             <div class="flex items-center justify-between">
                 <div class="flex items-center space-x-4">
                     ${historique.image_url ?
-                        `<img src="http://localhost:3000${historique.image_url}" alt="${historique.produit}" class="w-20 h-20 object-cover rounded-lg border border-gray-200">` :
+                        `<img src="${historique.image_url}" alt="${historique.produit}" class="w-20 h-20 object-cover rounded-lg border border-gray-200">` :
                         `<div class="w-20 h-20 bg-gray-100 rounded-lg flex items-center justify-center">
                             <i class="fas fa-image text-gray-400 text-2xl"></i>
                         </div>`
@@ -851,7 +851,7 @@ function renderMatchingResults(results) {
     const renderProductCard = (product, exact) => `
         <div class="border border-gray-200 rounded-lg p-4 bg-white">
             <div class="flex items-start gap-4">
-                ${product.image_url ? `<img src="${API_BASE_URL.replace('/api', '')}${product.image_url}" alt="${escapeHtml(product.nom)}" class="w-16 h-16 object-cover rounded-lg border">` : '<div class="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center"><i class="fas fa-image text-gray-400"></i></div>'}
+                ${product.image_url ? `<img src="${product.image_url}" alt="${escapeHtml(product.nom)}" class="w-16 h-16 object-cover rounded-lg border">` : '<div class="w-16 h-16 rounded-lg bg-gray-100 flex items-center justify-center"><i class="fas fa-image text-gray-400"></i></div>'}
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2 mb-1">
                         <h4 class="font-semibold text-gray-900">${escapeHtml(product.nom)}</h4>
@@ -910,7 +910,7 @@ function renderProduitsTable() {
         <tr class="hover:bg-gray-50 transition-colors table-row-hover">
             <td class="px-6 py-4 whitespace-nowrap">
                 ${produit.image_url ?
-                    `<img src="${API_BASE_URL.replace('/api', '')}${produit.image_url}" alt="${produit.nom}" class="w-12 h-12 object-cover rounded-lg border border-gray-200">` :
+                    `<img src="${produit.image_url}" alt="${produit.nom}" class="w-12 h-12 object-cover rounded-lg border border-gray-200">` :
                     `<div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center">
                         <i class="fas fa-image text-gray-400"></i>
                     </div>`
@@ -1058,7 +1058,7 @@ function editProduct(id) {
     if (produit.image_url) {
         const imagePreview = document.getElementById('imagePreview');
         const imagePreviewImg = document.getElementById('imagePreviewImg');
-        imagePreviewImg.src = `http://localhost:3000${produit.image_url}`;
+        imagePreviewImg.src = produit.image_url;
         imagePreview.classList.remove('hidden');
     }
 
@@ -1094,7 +1094,7 @@ function renderProductGallery(produit) {
     galleryContainer.classList.remove('hidden');
     galleryGrid.innerHTML = gallery.map((imageUrl, index) => `
         <div class="relative group">
-            <img src="http://localhost:3000${imageUrl}" alt="Image ${index + 1}" class="w-full aspect-square object-cover rounded-lg border border-gray-200">
+            <img src="${imageUrl}" alt="Image ${index + 1}" class="w-full aspect-square object-cover rounded-lg border border-gray-200">
             <button type="button" onclick="removeProductGalleryImage(${produit.id_produit}, '${imageUrl}')"
                     class="absolute top-2 right-2 w-8 h-8 rounded-full bg-red-600 text-white opacity-90 hover:bg-red-700"
                     title="Supprimer cette image">
@@ -1120,7 +1120,7 @@ async function removeProductGalleryImage(id, imageUrl) {
             const preview = document.getElementById('imagePreview');
             const previewImage = document.getElementById('imagePreviewImg');
             if (produit.image_url) {
-                previewImage.src = `http://localhost:3000${produit.image_url}`;
+                previewImage.src = produit.image_url;
                 preview.classList.remove('hidden');
             } else {
                 preview.classList.add('hidden');
@@ -1175,14 +1175,14 @@ function showProductDetails(id) {
             <!-- Galerie d'images -->
             <div>
                 <div class="mb-4">
-                    <img id="mainImage" src="${imagesGalerie.length > 0 ? 'http://localhost:3000' + imagesGalerie[0] : ''}"
+                    <img id="mainImage" src="${imagesGalerie.length > 0 ? imagesGalerie[0] : ''}"
                          alt="${produit.nom}"
                          class="w-full h-80 object-cover rounded-lg border border-gray-200">
                 </div>
                 ${imagesGalerie.length > 1 ? `
                     <div class="grid grid-cols-4 gap-2">
                         ${imagesGalerie.map((img, index) => `
-                            <img src="http://localhost:3000${img}"
+                            <img src="${img}"
                                  alt="Image ${index + 1}"
                                  class="w-full h-20 object-cover rounded cursor-pointer border-2 ${index === 0 ? 'border-purple-500' : 'border-transparent'} hover:border-purple-300"
                                  onclick="changeMainImage('${img}', this)">
@@ -1232,7 +1232,7 @@ function showProductDetails(id) {
 
 function changeMainImage(imageUrl, thumbnail) {
     const mainImage = document.getElementById('mainImage');
-    mainImage.src = 'http://localhost:3000' + imageUrl;
+    mainImage.src = imageUrl;
 
     // Mettre à jour les bordures des miniatures
     document.querySelectorAll('#productDetailsContent img[onclick]').forEach(img => {

@@ -3,7 +3,7 @@
 
 // Configuration avancée
 const CONFIG = {
-    API_BASE_URL: window.location.hostname === 'localhost' ? 'http://localhost:3000/api' : '/api',
+    API_BASE_URL: '/api',
     REFRESH_INTERVAL: 30000, // 30 secondes
     AUTO_REFRESH: true,
     NOTIFICATION_DURATION: 5000
