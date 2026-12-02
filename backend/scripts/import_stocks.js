@@ -227,11 +227,11 @@ async function insertExemplaire(numeroSerie, idProduit) {
 }
 
 // Fonction pour créer un mouvement d'entrée
-async function createMouvement(numeroSerie, type = 'entrée') {
-  const sql = `INSERT INTO mouvements_stock (num_serie, type_mouvement, date_mouvement, commentaire)
+async function createMouvement(idExemplaire, type = 'Entree') {
+  const sql = `INSERT INTO mouvements_stock (id_exemplaire, type_mouvement, date_mouvement, commentaire)
                VALUES (?, ?, NOW(), 'Importation automatique')`;
 
-  const result = await executeMySQL(sql, [numeroSerie, type]);
+  const result = await executeMySQL(sql, [idExemplaire, type]);
   return result !== null;
 }
 
@@ -344,7 +344,7 @@ async function importStocks() {
             console.log(`   ✅ Exemplaire ${q + 1}/${productInfo.quantite} inséré (Série: ${serieNumero})`);
 
             // Créer le mouvement d'entrée pour cet exemplaire
-            const mouvementSuccess = await createMouvement(serieNumero);
+            const mouvementSuccess = await createMouvement(exemplaireResult);
             if (!mouvementSuccess) {
               console.log(`   ⚠️  Échec création mouvement (non critique)`);
             }
