@@ -765,16 +765,20 @@ async function cancelSale(numSerie) {
 
 async function loadProduits() {
     try {
+        console.log('🔄 Chargement des produits...');
+        console.log('API_BASE_URL:', API_BASE_URL);
         produitsData = await apiCall('/produits');
+        console.log('✅ Produits chargés:', produitsData);
         loadStateFromLocalStorage();
         renderProduitsTable();
     } catch (error) {
-        console.error('Erreur lors du chargement des produits:', error);
+        console.error('❌ Erreur lors du chargement des produits:', error);
         document.getElementById('produitsTableBody').innerHTML = `
             <tr>
                 <td colspan="9" class="px-6 py-8 text-center text-red-500">
                     <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
                     <p>Erreur de chargement des produits</p>
+                    <p class="text-sm text-gray-500 mt-2">${error.message}</p>
                 </td>
             </tr>
         `;
